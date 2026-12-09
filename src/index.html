@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YT Gallery</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- HEADER -->
+  <header class="header">
+    <div class="header-left">
+      <span class="logo">▶ YT Gallery</span>
+      <nav class="tabs" aria-label="Secciones">
+        <button type="button" id="tab-videos" class="tab active">Videos</button>
+        <button type="button" id="tab-shorts" class="tab">Shorts <span id="shorts-count" class="tab-count hidden">0</span></button>
+      </nav>
+    </div>
+    <div class="header-center">
+      <input id="search" class="search-input" type="search" autocomplete="off"
+             placeholder="Buscar canal o video…  (Ctrl+F)" />
+    </div>
+    <div class="header-right">
+      <button id="btn-live" class="btn btn-ghost" title="Ver los directos de tus canales">🔴 Directos <span id="live-count" class="live-count hidden">0</span></button>
+      <button id="btn-add" class="btn btn-ghost" title="Agregar un canal">＋ Canal</button>
+      <button id="btn-refresh" class="btn btn-primary" title="Actualizar todos los canales">
+        <span class="btn-icon">↻</span> Actualizar
+      </button>
+      <button id="btn-settings" class="btn btn-ghost" title="Configuración">⚙</button>
+    </div>
+  </header>
+
+  <!-- STATUS BAR -->
+  <div id="status-bar" class="status-bar hidden">
+    <span class="spinner"></span>
+    <span id="status-text">Cargando…</span>
+  </div>
+
+  <!-- MAIN -->
+  <main id="main" class="main"></main>
+
+  <!-- AGREGAR CANAL (rápido) -->
+  <div id="add-overlay" class="overlay overlay-center hidden">
+    <div class="modal-panel">
+      <div class="settings-header">
+        <h2>Agregar canal</h2>
+        <button id="btn-add-close" class="btn btn-ghost">✕</button>
+      </div>
+      <p class="field-hint">Pegá <code>@canal</code>, la URL del canal o su ID (<code>UC…</code>).</p>
+      <input id="quick-add-input" class="field-input" type="text" autocomplete="off"
+             placeholder="@canal, youtube.com/channel/UC… o ID" />
+      <div id="quick-add-status" class="csv-status"></div>
+      <div class="modal-actions">
+        <button id="btn-quick-add" class="btn btn-primary">Agregar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS PANEL -->
+  <div id="settings-overlay" class="overlay hidden">
+    <div class="settings-panel">
+      <div class="settings-header">
+        <h2>Configuración</h2>
+        <button id="btn-close-settings" class="btn btn-ghost">✕</button>
+      </div>
+
+      <!-- Videos por canal -->
+      <label class="field-label">Videos por canal</label>
+      <input id="input-limit" class="field-input" type="number" min="1" max="15" value="5" />
+
+      <hr class="divider" />
+
+      <label class="field-label">Reproducción</label>
+      <div class="settings-row">
+        <label for="input-quality">Calidad máxima</label>
+        <select id="input-quality" class="field-input">
+          <option value="">La mejor disponible</option>
+          <option value="1080">1080p</option>
+          <option value="720">720p</option>
+          <option value="480">480p</option>
+          <option value="360">360p</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <label for="input-subs">Subtítulos</label>
+        <select id="input-subs" class="field-input">
+          <option value="">Sin subtítulos</option>
+          <option value="es">Español</option>
+          <option value="en">Inglés</option>
+          <option value="pt">Portugués</option>
+          <option value="fr">Francés</option>
+          <option value="de">Alemán</option>
+          <option value="it">Italiano</option>
+        </select>
+      </div>
+      <p class="field-hint">Cada video recuerda dónde lo dejaste y retoma ahí.</p>
+
+      <hr class="divider" />
+
+      <label class="field-label">Actualización</label>
+      <div class="settings-row">
+        <label for="input-auto">Actualizar solo cada</label>
+        <select id="input-auto" class="field-input">
+          <option value="0">Nunca</option>
+          <option value="15">15 minutos</option>
+          <option value="30">30 minutos</option>
+          <option value="60">1 hora</option>
+          <option value="180">3 horas</option>
+        </select>
+      </div>
+      <label class="check-row notify-setting">
+        <input id="input-notify" type="checkbox" />
+        Avisarme con una notificación cuando un favorito suba un video
+      </label>
+      <p class="field-hint notify-setting">Las notificaciones usan <code>notify-send</code> (paquete <code>libnotify-bin</code>).</p>
+
+      <hr class="divider" />
+
+      <!-- Agregar canal manualmente -->
+      <label class="field-label">Agregar canal</label>
+      <div class="add-channel-row">
+        <input id="input-add-channel" class="field-input" type="text"
+               placeholder="@canal, youtube.com/channel/UC… o ID" />
+        <button id="btn-add-channel" class="btn btn-primary">Agregar</button>
+      </div>
+      <div id="add-channel-status" class="csv-status"></div>
+
+      <hr class="divider" />
+
+      <!-- Lista de canales con estrella y eliminar -->
+      <label class="field-label">Mis canales (<span id="channel-count">0</span>)</label>
+      <div id="channel-list" class="channel-list"></div>
+
+      <hr class="divider" />
+
+      <!-- Import CSV -->
+      <label class="field-label">Importar desde CSV de Google Takeout</label>
+      <p class="field-hint">Solo suma los canales que no tenés. No borra ni cambia los que ya elegiste.</p>
+      <div class="csv-drop-zone" id="csv-drop">
+        <span>Arrastrá el archivo <code>subscriptions.csv</code> aquí</span>
+        <span class="csv-or">o</span>
+        <label class="btn btn-ghost">
+          Elegir archivo
+          <input id="csv-file-input" type="file" accept=".csv,.txt" hidden />
+        </label>
+      </div>
+      <div id="csv-status" class="csv-status"></div>
+
+      <hr class="divider" />
+
+      <label class="field-label">Importar handles</label>
+      <p class="field-hint">Cabecera <code>handle,nombre,favorito</code>. Una línea por canal, handle sin @, favorito 1 o 0.</p>
+      <label id="btn-import-handles" class="btn btn-ghost handles-import-btn">
+        Importar handles
+        <input id="handles-file-input" type="file" accept=".csv,.txt,text/csv,text/plain,application/csv" hidden />
+      </label>
+      <div id="handles-progress" class="handles-progress hidden">
+        <div id="handles-progress-count" class="handles-progress-count" aria-live="polite">0/0</div>
+        <div class="handles-progress-track">
+          <div id="handles-progress-bar" class="handles-progress-bar"></div>
+        </div>
+      </div>
+      <div id="handles-status" class="csv-status"></div>
+      <div id="handles-failures" class="handles-failures hidden"></div>
+
+      <hr class="divider" />
+
+      <label class="field-label">Reproductor (yt-dlp)</label>
+      <p class="field-hint" id="ytdlp-info">Comprobando…</p>
+      <button type="button" id="btn-update-ytdlp" class="btn btn-ghost" style="align-self:flex-start">Actualizar yt-dlp</button>
+      <div id="ytdlp-status" class="csv-status"></div>
+
+      <div class="settings-footer">
+        <button id="btn-save-settings" class="btn btn-primary">Guardar y actualizar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

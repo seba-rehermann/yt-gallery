@@ -1,0 +1,9 @@
+# Compilación
+target/
+src-tauri/gen/
+# mpv de Windows: lo baja el workflow, no se sube
+src-tauri/resources/mpv/
+node_modules/
+*.log
+*.bak-*
+.DS_Store

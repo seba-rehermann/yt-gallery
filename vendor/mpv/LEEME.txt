@@ -1,0 +1,14 @@
+mpv para Windows (opcional)
+===========================
+
+Si ponés acá UN archivo .7z de mpv para Windows, la compilación de GitHub usa ese
+en lugar de bajar uno nuevo. Así el instalador siempre lleva la misma versión.
+
+Cómo conseguirlo:
+  1. Entrá a https://github.com/shinchiro/mpv-winbuild-cmake/releases
+  2. Bajá el archivo que se llama  mpv-x86_64-AAAAMMDD-git-XXXXXXX.7z
+     (el que NO dice "v3" ni "dev").
+  3. Copialo en esta carpeta (vendor/mpv/) y subilo con git.
+
+Si hay más de un .7z, se usa el primero por orden alfabético.
+mpv se distribuye con licencia GPL: https://mpv.io/
