@@ -12,6 +12,7 @@ use tokio::sync::Semaphore;
 use rss::{fetch_channel, resolve_channel_id, ChannelData};
 use serde::{Deserialize, Serialize};
 use tauri::{Emitter, Manager};
+use tauri_plugin_opener::OpenerExt;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct ChannelConfig {
@@ -187,6 +188,18 @@ fn play_video(video_id: String) -> Result<(), String> {
     launch_mpv(&video_id, "", "", false, None)
 }
 
+/// En Android e iOS no hay mpv ni yt-dlp: el video se abre en la app de YouTube (o en el navegador).
+/// Eso significa que ahí se ve con publicidad.
+fn open_in_youtube_app(app: &tauri::AppHandle, video_id: &str) -> Result<(), String> {
+    if !is_valid_video_id(video_id) {
+        return Err("ID de video inválido.".into());
+    }
+    let url = format!("https://www.youtube.com/watch?v={video_id}");
+    app.opener()
+        .open_url(url, None::<String>)
+        .map_err(|e| format!("No se pudo abrir YouTube: {e}"))
+}
+
 /// Igual que `play_video`, con calidad máxima y subtítulos elegidos en la configuración.
 /// Si mpv se cierra con error, avisa a la ventana con el evento `mpv-error`.
 #[tauri::command]
@@ -197,6 +210,9 @@ fn play_video_opts(
     subtitles: String,
     short: bool,
 ) -> Result<(), String> {
+    if cfg!(mobile) {
+        return open_in_youtube_app(&app, &video_id);
+    }
     launch_mpv(&video_id, &quality, &subtitles, short, Some(app))
 }
 
@@ -269,6 +285,10 @@ fn launch_mpv(
 /// Notificación de escritorio con `notify-send` (paquete libnotify-bin). Solo Linux por ahora.
 #[tauri::command]
 fn notify(title: String, body: String) -> Result<(), String> {
+    if cfg!(mobile) {
+        let _ = (title, body);
+        return Err("Las notificaciones de escritorio no están disponibles en el teléfono.".into());
+    }
     #[cfg(windows)]
     {
         let _ = (title, body);

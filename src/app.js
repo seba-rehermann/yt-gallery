@@ -1423,6 +1423,9 @@ document.addEventListener("keydown", e => {
   }
 });
 btnSettings.addEventListener("click", openSettings);
+document.getElementById("btn-quit").addEventListener("click", () => {
+  window.__TAURI__.window.getCurrentWindow().close();
+});
 btnClose.addEventListener("click", closeSettings);
 btnSave.addEventListener("click", saveSettings);
 overlay.addEventListener("click", e => { if (e.target === overlay) closeSettings(); });
