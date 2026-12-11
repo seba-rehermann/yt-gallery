@@ -19,6 +19,9 @@ pub struct ChannelConfig {
     pub name: String,
     #[serde(default)]
     pub favorite: bool,
+    /// Tema para agrupar canales ("" = sin tema).
+    #[serde(default)]
+    pub group: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -64,6 +67,9 @@ pub struct FavoriteItem {
     pub id: String,
     /// Título del video, o nombre de la lista.
     pub name: String,
+    /// El video es un short (se abre en ventana vertical).
+    #[serde(default)]
+    pub short: bool,
 }
 
 /// En Windows, evita que aparezca una ventana de consola al lanzar un programa.
@@ -378,6 +384,7 @@ async fn import_csv(csv_content: String) -> Result<Vec<ChannelConfig>, String> {
                     id,
                     name,
                     favorite: false,
+                    group: String::new(),
                 });
             }
         }
@@ -530,6 +537,7 @@ fn apply_imported_channels(channels: &mut Vec<ChannelConfig>, imported: &[Import
             id: id.to_string(),
             name,
             favorite: item.favorite,
+            group: String::new(),
         });
     }
 }
@@ -553,6 +561,7 @@ async fn resolve_channel(input: String) -> Result<ChannelConfig, String> {
         id,
         name,
         favorite: false,
+        group: String::new(),
     })
 }
 
@@ -570,6 +579,7 @@ async fn resolve_favorite(input: String) -> Result<FavoriteItem, String> {
         kind: kind.to_string(),
         id,
         name,
+        short: kind == "video" && input.contains("/shorts/"),
     })
 }
 
@@ -820,6 +830,7 @@ levantalapala2023,¡LEVANTÁ LA PALA!,0
             id: "UCBR8-60-B28hp2BmDPdntcQ".into(),
             name: "Nombre viejo".into(),
             favorite: false,
+            group: String::new(),
         }];
         apply_imported_channels(
             &mut channels,

@@ -47,6 +47,9 @@
     <div id="fav-status" class="csv-status"></div>
   </div>
 
+  <!-- TEMAS (filtro de canales) -->
+  <nav id="group-bar" class="group-bar hidden" aria-label="Temas"></nav>
+
   <!-- MAIN -->
   <main id="main" class="main"></main>
 
@@ -140,7 +143,9 @@
 
       <!-- Lista de canales con estrella y eliminar -->
       <label class="field-label">Mis canales (<span id="channel-count">0</span>)</label>
+      <p class="field-hint">Escribí un tema al lado de cada canal (Noticias, Música…) para filtrar la galería.</p>
       <div id="channel-list" class="channel-list"></div>
+      <datalist id="group-options"></datalist>
 
       <hr class="divider" />
 

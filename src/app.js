@@ -55,6 +55,7 @@ const favBar          = document.getElementById("fav-bar");
 const favInput        = document.getElementById("fav-input");
 const btnFavAdd       = document.getElementById("btn-fav-add");
 const favStatus       = document.getElementById("fav-status");
+const groupBar        = document.getElementById("group-bar");
 
 const HANDLE_BATCH = 5;
 const HANDLE_BATCH_PAUSE_MS = 400;
@@ -79,6 +80,7 @@ const LIVE_SCAN_COOLDOWN_MS = 5 * 60 * 1000;
 let handlesBusy = false;
 let favoritesMode = false;     // pestaña "Favoritos"
 let favPlaylists = [];         // listas de Favoritos con sus videos recientes (último fetch)
+let activeGroup = null;        // tema elegido (null = todos, "" = sin tema)
 
 // ── Inicialización ────────────────────────────────────────────
 async function init() {
@@ -181,6 +183,7 @@ async function ensureYtDlp() {
 
 // ── Render: estado vacío ──────────────────────────────────────
 function renderEmpty() {
+  groupBar.classList.add("hidden");
   main.innerHTML = `
     <div class="empty-state">
       <div style="font-size:3rem">▶</div>
@@ -197,10 +200,64 @@ function normalizeText(str) {
   return String(str ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
+// ── Temas: agrupar canales ───────────────────────────────────
+function groupOf(channelId) {
+  return config.channels.find(c => c.id === channelId)?.group || "";
+}
+
+function groupNames() {
+  return [...new Set(config.channels.map(c => c.group).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }));
+}
+
+function groupChannels() {
+  if (activeGroup === null) return currentData;
+  return currentData.filter(ch => groupOf(ch.id) === activeGroup);
+}
+
+// Botones de tema, solo en Videos y Shorts y si hay al menos un tema.
+function renderGroupBar() {
+  const names = groupNames();
+  const untagged = config.channels.some(c => !c.group);
+  if (activeGroup !== null && !(activeGroup === "" ? untagged && names.length : names.includes(activeGroup))) {
+    activeGroup = null;
+  }
+  groupBar.classList.toggle("hidden", names.length === 0 || favoritesMode || liveMode);
+  const chip = (label, value) => `<button type="button" class="tab ${activeGroup === value ? "active" : ""}"
+    ${value === null ? "data-group-all" : `data-group="${esc(value)}"`}>${esc(label)}</button>`;
+  groupBar.innerHTML = [
+    chip("Todos", null),
+    ...names.map(n => chip(n, n)),
+    untagged ? chip("Sin tema", "") : "",
+  ].join("");
+}
+
+// Guarda el tema de un canal. Reusa la escritura de un tema que ya exista ("musica" → "Música").
+async function setChannelGroup(input) {
+  const ch = config.channels.find(c => c.id === input.dataset.id);
+  if (!ch) return;
+  const typed = input.value.trim();
+  const same = config.channels.find(c => c !== ch && c.group && normalizeText(c.group) === normalizeText(typed));
+  ch.group = same ? same.group : typed;
+  input.value = ch.group;
+  renderGroupOptions();
+  if (currentData.length > 0) renderGallery();
+  try {
+    await invoke("save_config", { config });
+  } catch (err) {
+    showMessage(`No se pudo guardar: ${err}`, true);
+  }
+}
+
+function renderGroupOptions() {
+  document.getElementById("group-options").innerHTML =
+    groupNames().map(n => `<option value="${esc(n)}"></option>`).join("");
+}
+
 function filteredChannels() {
   const q = normalizeText(searchQuery.trim());
-  if (!q) return currentData;
-  return currentData
+  if (!q) return groupChannels();
+  return groupChannels()
     .map(ch => {
       if (normalizeText(ch.name).includes(q)) return ch;
       const videos = ch.videos.filter(v => normalizeText(v.title).includes(q));
@@ -212,6 +269,7 @@ function filteredChannels() {
 function renderGallery() {
   const scrollY = window.scrollY;
   updateShortsTab();
+  renderGroupBar();
   if (favoritesMode) {
     main.innerHTML = renderFavoritesView();
     applyMeta();
@@ -237,7 +295,10 @@ function renderGallery() {
   }
   const list = filteredChannels();
   if (list.length === 0) {
-    main.innerHTML = `<div class="empty-state"><h2>Sin resultados</h2><p>No hay canales ni videos que coincidan con "${esc(searchQuery)}".</p></div>`;
+    const text = searchQuery.trim()
+      ? `No hay canales ni videos que coincidan con "${esc(searchQuery)}".`
+      : "Todavía no hay videos cargados en este tema. Tocá ↻ Actualizar.";
+    main.innerHTML = `<div class="empty-state"><h2>Sin resultados</h2><p>${text}</p></div>`;
     return;
   }
   main.innerHTML = list.map(ch => renderChannel(ch)).join("");
@@ -340,7 +401,7 @@ function setLiveMode(on) {
 function shortsItems() {
   const q = normalizeText(searchQuery.trim());
   const items = [];
-  for (const ch of currentData) {
+  for (const ch of groupChannels()) {
     const chMatch = q && normalizeText(ch.name).includes(q);
     for (const v of ch.shorts || []) {
       if (!q || chMatch || normalizeText(v.title).includes(q)) items.push({ ch, v });
@@ -349,8 +410,47 @@ function shortsItems() {
   return items.sort((a, b) => (b.v.published_ts || 0) - (a.v.published_ts || 0));
 }
 
+function isFavVideo(id) {
+  return config.favorites.some(f => f.kind === "video" && f.id === id);
+}
+
+// Va al lado de la tarjeta (un botón no puede ir dentro de otro).
+function starButton(v, short) {
+  const on = isFavVideo(v.id);
+  return `<button type="button" class="card-star ${on ? "active" : ""}" data-star-video="${esc(v.id)}"
+    data-star-name="${esc(v.title)}" data-star-short="${short ? "1" : ""}"
+    title="${on ? "Quitar de favoritos" : "Guardar en favoritos"}">${on ? "★" : "☆"}</button>`;
+}
+
+async function toggleVideoFavorite(btn) {
+  const id = btn.dataset.starVideo;
+  const name = btn.dataset.starName;
+  const was = isFavVideo(id);
+  config.favorites = was
+    ? config.favorites.filter(f => !(f.kind === "video" && f.id === id))
+    : [...config.favorites, { kind: "video", id, name, short: btn.dataset.starShort === "1" }];
+  if (favoritesMode) {
+    renderGallery();
+  } else {
+    // Sin redibujar todo: no se pierde el lugar en la página.
+    main.querySelectorAll(".card-star").forEach(star => {
+      if (star.dataset.starVideo !== id) return;
+      star.classList.toggle("active", !was);
+      star.textContent = was ? "☆" : "★";
+      star.title = was ? "Guardar en favoritos" : "Quitar de favoritos";
+    });
+  }
+  try {
+    await invoke("save_config", { config });
+    showMessage(was ? `Quitado de favoritos: ${name}` : `★ Guardado en favoritos: ${name}`, false);
+  } catch (err) {
+    showMessage(`No se pudo guardar: ${err}`, true);
+  }
+}
+
 function renderShortCard(v, channelName) {
   return `
+  <div class="card-wrap">
   <button type="button" class="video-card short-card" data-video-id="${esc(v.id)}" data-short="1" title="${esc(v.title)}">
     <div class="thumb-wrap">
       <img src="${esc(v.thumbnail)}" alt="${esc(v.title)}" loading="lazy" />
@@ -361,7 +461,9 @@ function renderShortCard(v, channelName) {
       <div class="video-title">${esc(v.title)}</div>
       <div class="video-date">${esc(channelName)} · ${esc(v.published)}</div>
     </div>
-  </button>`;
+  </button>
+  ${starButton(v, true)}
+  </div>`;
 }
 
 function renderShortsView() {
@@ -405,6 +507,7 @@ function favoriteSections() {
         thumbnail: `https://i.ytimg.com/vi/${f.id}/hqdefault.jpg`,
         published: "",
         published_ts: 0,
+        short: !!f.short,
       });
     } else {
       const data = favPlaylists.find(p => p.id === f.id);
@@ -430,12 +533,7 @@ function renderFavoritesView() {
   }
   let html = "";
   if (singles.length > 0) {
-    const cards = singles.map(v => `
-      <div class="fav-item">
-        ${renderVideoCard(v)}
-        <button type="button" class="btn-remove fav-remove" data-remove-fav="${esc(v.id)}"
-                title="Quitar de favoritos">✕</button>
-      </div>`).join("");
+    const cards = singles.map(v => renderVideoCard(v)).join("");
     html += `<section class="channel-section">
       <div class="channel-header">
         <div class="channel-info"><div class="channel-name">★ Videos</div></div>
@@ -552,6 +650,7 @@ function showTab(which) {
   tabFavorites.classList.toggle("active", favoritesMode);
   favBar.classList.toggle("hidden", !favoritesMode);
   btnLive.classList.toggle("active", liveMode);
+  renderGroupBar();
   if (liveMode) scanLive();
   if (config.channels.length === 0 && config.favorites.length === 0) {
     renderEmpty();
@@ -667,7 +766,8 @@ function renderChannel(ch) {
 
 function renderVideoCard(v, subtitle) {
   return `
-  <button type="button" class="video-card" data-video-id="${esc(v.id)}" title="${esc(v.title)}">
+  <div class="card-wrap">
+  <button type="button" class="video-card" data-video-id="${esc(v.id)}" ${v.short ? 'data-short="1"' : ""} title="${esc(v.title)}">
     <div class="thumb-wrap">
       <img src="${esc(v.thumbnail)}"
            alt="${esc(v.title)}"
@@ -683,7 +783,9 @@ function renderVideoCard(v, subtitle) {
       <div class="video-title">${esc(v.title)}</div>
       <div class="video-date">${esc(subtitle ?? v.published)}</div>
     </div>
-  </button>`;
+  </button>
+  ${starButton(v, v.short)}
+  </div>`;
 }
 
 async function playVideo(id, short = false) {
@@ -729,9 +831,16 @@ function renderChannelList() {
         ${ch.favorite ? '⭐' : '☆'}
       </button>
       <span class="channel-list-name" title="${esc(ch.name)}">${esc(ch.name)}</span>
+      <input class="field-input channel-group" data-id="${esc(ch.id)}" list="group-options" maxlength="30"
+             value="${esc(ch.group || "")}" placeholder="Tema" aria-label="Tema de ${esc(ch.name)}" />
       <button class="btn-remove" data-id="${esc(ch.id)}" title="Eliminar canal">✕</button>
     </div>
   `).join("");
+
+  renderGroupOptions();
+  channelList.querySelectorAll(".channel-group").forEach(input => {
+    input.addEventListener("change", () => setChannelGroup(input));
+  });
 
   // Eventos estrella y eliminar
   channelList.querySelectorAll(".btn-star").forEach(btn => {
@@ -1244,6 +1353,11 @@ main.addEventListener("click", (event) => {
     toggleFavoriteFromGallery(star);
     return;
   }
+  const videoStar = event.target.closest("[data-star-video]");
+  if (videoStar && main.contains(videoStar)) {
+    toggleVideoFavorite(videoStar);
+    return;
+  }
   const unfav = event.target.closest("[data-remove-fav]");
   if (unfav && main.contains(unfav)) {
     removeFavorite(unfav.dataset.removeFav);
@@ -1270,6 +1384,13 @@ btnLive.addEventListener("click", () => showTab(liveMode ? "videos" : "live"));
 tabVideos.addEventListener("click", () => showTab("videos"));
 tabShorts.addEventListener("click", () => showTab("shorts"));
 tabFavorites.addEventListener("click", () => showTab("favorites"));
+groupBar.addEventListener("click", (event) => {
+  const chip = event.target.closest("button");
+  if (!chip) return;
+  activeGroup = chip.hasAttribute("data-group-all") ? null : chip.dataset.group;
+  renderGallery();
+  window.scrollTo(0, 0);
+});
 btnFavAdd.addEventListener("click", addFavorite);
 favInput.addEventListener("keydown", e => { if (e.key === "Enter") addFavorite(); });
 btnAdd.addEventListener("click", openQuickAdd);

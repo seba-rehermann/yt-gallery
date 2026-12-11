@@ -744,12 +744,29 @@ select.field-input option {
   margin: 24px auto 0;
   padding: 0 24px;
 }
-.fav-item { position: relative; }
-.fav-item .fav-remove {
+.card-wrap { position: relative; display: flex; min-width: 0; }
+.card-wrap > .video-card { flex: 1; min-width: 0; }
+.card-star {
   position: absolute;
   top: 6px;
   right: 6px;
   z-index: 2;
-  background: rgba(0, 0, 0, 0.6);
+  width: 30px;
+  height: 30px;
+  border: none;
   border-radius: 6px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 1.05rem;
+  cursor: pointer;
 }
+.card-star.active { color: #ffd24a; }
+.group-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 1400px;
+  margin: 24px auto 0;
+  padding: 0 24px;
+}
+.channel-list-item .channel-group { width: 130px; flex-shrink: 0; padding: 4px 8px; font-size: 0.8rem; }
