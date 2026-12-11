@@ -14,6 +14,7 @@
       <nav class="tabs" aria-label="Secciones">
         <button type="button" id="tab-videos" class="tab active">Videos</button>
         <button type="button" id="tab-shorts" class="tab">Shorts <span id="shorts-count" class="tab-count hidden">0</span></button>
+        <button type="button" id="tab-favorites" class="tab">★ Favoritos</button>
       </nav>
     </div>
     <div class="header-center">
@@ -34,6 +35,16 @@
   <div id="status-bar" class="status-bar hidden">
     <span class="spinner"></span>
     <span id="status-text">Cargando…</span>
+  </div>
+
+  <!-- BARRA DE FAVORITOS (solo en la pestaña Favoritos) -->
+  <div id="fav-bar" class="fav-bar hidden">
+    <div class="add-channel-row">
+      <input id="fav-input" class="field-input" type="text" autocomplete="off"
+             placeholder="URL o ID de un video, o de una lista (…?list=…)" />
+      <button id="btn-fav-add" class="btn btn-primary">Agregar a favoritos</button>
+    </div>
+    <div id="fav-status" class="csv-status"></div>
   </div>
 
   <!-- MAIN -->

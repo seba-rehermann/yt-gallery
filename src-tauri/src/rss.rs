@@ -94,11 +94,27 @@ pub const SHORTS_PER_CHANNEL: usize = 5;
 
 /// Devuelve (nombre del canal, videos, shorts). Videos y shorts salen del mismo RSS.
 fn parse_rss(xml: &str, limit: usize) -> (String, Vec<Video>, Vec<Video>) {
+    let (name, entries) = parse_feed(xml);
+    let mut videos: Vec<Video> = Vec::new();
+    let mut shorts: Vec<Video> = Vec::new();
+    for (video, short) in entries {
+        if short {
+            if shorts.len() < SHORTS_PER_CHANNEL {
+                shorts.push(video);
+            }
+        } else if videos.len() < limit {
+            videos.push(video);
+        }
+    }
+    (name, videos, shorts)
+}
+
+/// Título del feed y todas sus entradas, en el orden en que vienen (`true` = es un short).
+fn parse_feed(xml: &str) -> (String, Vec<(Video, bool)>) {
     let mut reader = Reader::from_str(xml);
     reader.config_mut().trim_text(true);
 
-    let mut videos: Vec<Video> = Vec::new();
-    let mut shorts: Vec<Video> = Vec::new();
+    let mut entries: Vec<(Video, bool)> = Vec::new();
     let mut channel_name = String::new();
     let mut in_entry = false;
     let mut current_title = String::new();
@@ -157,13 +173,7 @@ fn parse_rss(xml: &str, limit: usize) -> (String, Vec<Video>, Vec<Video>) {
                             published: format_date(&current_published),
                             published_ts: parse_timestamp(&current_published),
                         };
-                        if short {
-                            if shorts.len() < SHORTS_PER_CHANNEL {
-                                shorts.push(video);
-                            }
-                        } else if videos.len() < limit {
-                            videos.push(video);
-                        }
+                        entries.push((video, short));
                     }
                     in_entry = false;
                     current_title.clear();
@@ -181,7 +191,7 @@ fn parse_rss(xml: &str, limit: usize) -> (String, Vec<Video>, Vec<Video>) {
         }
     }
 
-    (channel_name, videos, shorts)
+    (channel_name, entries)
 }
 
 fn alternate_href(attrs: quick_xml::events::attributes::Attributes<'_>) -> Option<String> {
@@ -705,9 +715,101 @@ pub async fn fetch_channel(
     })
 }
 
+/// Lista de reproducción: sus primeros videos, en el orden de la lista (el feed trae hasta 15).
+/// Los shorts se quedan en su lugar, no van aparte como en los canales.
+pub async fn fetch_playlist(
+    playlist_id: &str,
+    name_hint: &str,
+    limit: usize,
+) -> Result<ChannelData, String> {
+    let client = http_client()?;
+    let url = format!("https://www.youtube.com/feeds/videos.xml?playlist_id={playlist_id}");
+    let resp = client
+        .get(url)
+        .send()
+        .await
+        .map_err(|e| format!("No se pudo consultar la lista {playlist_id}: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!(
+            "YouTube respondió {} para la lista {playlist_id}. ¿Es pública?",
+            resp.status()
+        ));
+    }
+    let xml = resp
+        .text()
+        .await
+        .map_err(|e| format!("Read error for {playlist_id}: {e}"))?;
+
+    let (parsed_name, entries) = parse_feed(&xml);
+    let all: Vec<Video> = entries.into_iter().map(|(v, _)| v).take(limit).collect();
+
+    Ok(ChannelData {
+        id: playlist_id.to_string(),
+        name: if parsed_name.is_empty() {
+            name_hint.to_string()
+        } else {
+            parsed_name
+        },
+        channel_url: format!("https://www.youtube.com/playlist?list={playlist_id}"),
+        favorite: false,
+        videos: all,
+        shorts: vec![],
+    })
+}
+
+/// Título de un video, pedido a YouTube por oEmbed (no hace falta cuenta ni API key).
+pub async fn video_title(video_id: &str) -> Result<String, String> {
+    let client = http_client()?;
+    let url = format!(
+        "https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={video_id}&format=json"
+    );
+    let resp = client
+        .get(url)
+        .send()
+        .await
+        .map_err(|e| format!("No se pudo consultar el video {video_id}: {e}"))?;
+    // 401: el video existe pero no permite embeberse. Se guarda igual, sin título.
+    if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
+        return Ok(format!("Video {video_id}"));
+    }
+    if !resp.status().is_success() {
+        return Err(format!(
+            "No se pudo leer el video {video_id} ({}). ¿Existe y es público?",
+            resp.status()
+        ));
+    }
+    let text = resp
+        .text()
+        .await
+        .map_err(|e| format!("Read error for {video_id}: {e}"))?;
+    let json: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| format!("Respuesta inesperada: {e}"))?;
+    Ok(json["title"].as_str().unwrap_or(video_id).to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn feed_keeps_order_and_every_short() {
+        let entry = |id: &str, path: &str| {
+            format!(
+                "<entry><title>{id}</title><link rel=\"alternate\" href=\"https://www.youtube.com/{path}{id}\"/></entry>"
+            )
+        };
+        let mut xml = String::from("<feed><title>Lista</title>");
+        for i in 0..7 {
+            xml += &entry(&format!("short{i:06}"), "shorts/");
+        }
+        xml += &entry("video000000", "watch?v=");
+        xml += "</feed>";
+        let (name, entries) = parse_feed(&xml);
+        assert_eq!(name, "Lista");
+        assert_eq!(entries.len(), 8);
+        assert_eq!(entries[0].0.id, "short000000");
+        assert_eq!(entries[7].0.id, "video000000");
+    }
 
     #[test]
     fn splits_shorts_from_videos_and_caps_them() {

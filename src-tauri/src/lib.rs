@@ -36,6 +36,9 @@ pub struct AppConfig {
     pub notifications: bool,
     /// Última vez que se abrió la app (segundos desde 1970). Sirve para marcar lo nuevo.
     pub last_visit: i64,
+    /// Favoritos sueltos: videos y listas de reproducción pegados a mano.
+    #[serde(default)]
+    pub favorites: Vec<FavoriteItem>,
 }
 
 impl Default for AppConfig {
@@ -48,8 +51,19 @@ impl Default for AppConfig {
             auto_refresh_minutes: 0,
             notifications: false,
             last_visit: 0,
+            favorites: vec![],
         }
     }
+}
+
+/// Un video o una lista de reproducción guardados en la pestaña Favoritos.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+pub struct FavoriteItem {
+    /// "video" o "playlist".
+    pub kind: String,
+    pub id: String,
+    /// Título del video, o nombre de la lista.
+    pub name: String,
 }
 
 /// En Windows, evita que aparezca una ventana de consola al lanzar un programa.
@@ -68,6 +82,61 @@ pub fn is_valid_video_id(id: &str) -> bool {
         && id
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+/// Un id de lista de reproducción (PL…, UU…, OL…, etc.): entre 13 y 64 caracteres.
+pub fn is_playlist_id(id: &str) -> bool {
+    (13..=64).contains(&id.len())
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+/// Los caracteres de un id que empieza en `s`.
+fn take_id(s: &str) -> String {
+    s.chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+        .collect()
+}
+
+/// Valor de un parámetro de URL (`?key=` o `&key=`).
+fn query_value(input: &str, key: &str) -> Option<String> {
+    ['?', '&'].into_iter().find_map(|sep| {
+        let needle = format!("{sep}{key}=");
+        input
+            .find(&needle)
+            .map(|pos| take_id(&input[pos + needle.len()..]))
+    })
+}
+
+/// Id que sigue a un segmento de ruta, como `youtu.be/` o `/shorts/`.
+fn after_segment(input: &str, segment: &str) -> Option<String> {
+    input
+        .find(segment)
+        .map(|pos| take_id(&input[pos + segment.len()..]))
+}
+
+/// Decide si lo pegado es un video o una lista de reproducción, y devuelve su id.
+/// Acepta URLs de watch, youtu.be, shorts, live, embed y listas (`?list=`), o el ID solo.
+/// Si la URL trae video y lista a la vez (`watch?v=…&list=…`), gana el video.
+pub fn parse_favorite_input(input: &str) -> Result<(&'static str, String), String> {
+    let input = input.trim();
+    let video = query_value(input, "v")
+        .or_else(|| after_segment(input, "youtu.be/"))
+        .or_else(|| after_segment(input, "/shorts/"))
+        .or_else(|| after_segment(input, "/live/"))
+        .or_else(|| after_segment(input, "/embed/"))
+        .or_else(|| Some(input.to_string()));
+    if let Some(id) = video.filter(|id| is_valid_video_id(id)) {
+        return Ok(("video", id));
+    }
+    if let Some(id) = query_value(input, "list").filter(|id| is_playlist_id(id)) {
+        return Ok(("playlist", id));
+    }
+    if is_playlist_id(input) {
+        return Ok(("playlist", input.to_string()));
+    }
+    Err("No reconocí un video ni una lista. Pegá la URL del video o de la lista (…?list=…), o su ID.".into())
 }
 
 const QUALITIES: [&str; 6] = ["360", "480", "720", "1080", "1440", "2160"];
@@ -487,6 +556,47 @@ async fn resolve_channel(input: String) -> Result<ChannelConfig, String> {
     })
 }
 
+/// Convierte lo pegado en Favoritos (video o lista) y consulta su nombre en YouTube.
+#[tauri::command]
+async fn resolve_favorite(input: String) -> Result<FavoriteItem, String> {
+    let (kind, id) = parse_favorite_input(&input)?;
+    let name = if kind == "video" {
+        rss::video_title(&id).await?
+    } else {
+        rss::fetch_playlist(&id, "", 1).await?.name
+    };
+    let name = if name.trim().is_empty() { id.clone() } else { name };
+    Ok(FavoriteItem {
+        kind: kind.to_string(),
+        id,
+        name,
+    })
+}
+
+/// Videos recientes de cada lista de Favoritos. Una lista que falla no tumba las demás.
+#[tauri::command]
+async fn fetch_favorites(favorites: Vec<FavoriteItem>, limit: usize) -> Vec<ChannelData> {
+    let semaphore = Arc::new(Semaphore::new(CHANNEL_FETCH_CONCURRENCY));
+    let mut handles = Vec::new();
+    for fav in favorites.into_iter().filter(|f| f.kind == "playlist") {
+        let semaphore = semaphore.clone();
+        handles.push(tokio::spawn(async move {
+            let _permit = semaphore.acquire_owned().await;
+            rss::fetch_playlist(&fav.id, &fav.name, limit).await
+        }));
+    }
+
+    let mut lists = Vec::new();
+    for handle in handles {
+        match handle.await {
+            Ok(Ok(data)) => lists.push(data),
+            Ok(Err(e)) => eprintln!("Error fetching playlist: {e}"),
+            Err(e) => eprintln!("Task error: {e}"),
+        }
+    }
+    lists
+}
+
 const CHANNEL_FETCH_CONCURRENCY: usize = 8;
 
 fn cache_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
@@ -595,6 +705,8 @@ pub fn run() {
             resolve_handle,
             merge_imported_channels,
             resolve_channel,
+            resolve_favorite,
+            fetch_favorites,
             fetch_all_channels,
             play_video,
             play_video_opts,
@@ -759,6 +871,46 @@ levantalapala2023,¡LEVANTÁ LA PALA!,0
         let handles = "handle,nombre,favorito\nnoticieropijoprogre,Noticiero Pijoprogre,1\n";
         let channels = import_csv(handles.to_string()).await.unwrap();
         assert!(channels.is_empty());
+    }
+
+    #[test]
+    fn favorites_accept_video_urls_and_ids() {
+        let vid = "dQw4w9WgXcQ";
+        for input in [
+            format!("https://www.youtube.com/watch?v={vid}"),
+            format!("https://www.youtube.com/watch?feature=share&v={vid}&t=42"),
+            format!("https://youtu.be/{vid}?si=abc"),
+            format!("https://www.youtube.com/shorts/{vid}"),
+            format!("https://m.youtube.com/live/{vid}"),
+            format!("  {vid}  "),
+        ] {
+            assert_eq!(parse_favorite_input(&input), Ok(("video", vid.to_string())), "{input}");
+        }
+    }
+
+    #[test]
+    fn favorites_accept_playlist_urls_and_ids() {
+        let list = "PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
+        for input in [
+            format!("https://www.youtube.com/playlist?list={list}"),
+            format!("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list={list}&index=2"),
+        ] {
+            let parsed = parse_favorite_input(&input);
+            let expected = if input.contains("watch?v=") {
+                ("video", "dQw4w9WgXcQ".to_string())
+            } else {
+                ("playlist", list.to_string())
+            };
+            assert_eq!(parsed, Ok(expected), "{input}");
+        }
+        assert_eq!(parse_favorite_input(list), Ok(("playlist", list.to_string())));
+    }
+
+    #[test]
+    fn favorites_reject_other_text() {
+        assert!(parse_favorite_input("").is_err());
+        assert!(parse_favorite_input("hola mundo").is_err());
+        assert!(parse_favorite_input("https://www.youtube.com/@canal").is_err());
     }
 
     #[test]

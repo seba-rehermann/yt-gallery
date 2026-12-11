@@ -737,3 +737,19 @@ select.field-input option {
 @media (max-width: 900px) {
   .logo { display: none; }
 }
+
+/* ── Favoritos ───────────────────────────────────────────────── */
+.fav-bar {
+  max-width: 1400px;
+  margin: 24px auto 0;
+  padding: 0 24px;
+}
+.fav-item { position: relative; }
+.fav-item .fav-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 6px;
+}

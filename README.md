@@ -62,6 +62,7 @@ Opciones útiles:
 
 - **Abre al instante:** muestra lo último que bajó mientras actualiza en segundo plano. Si un canal falla, conserva su copia anterior.
 - **Nuevos:** los videos publicados desde la última vez que abriste la app llevan la etiqueta NUEVO, y cada canal muestra cuántos tiene.
+- **Pestaña ★ Favoritos:** pegá la URL de un video suelto o de una lista de reproducción (`…?list=…`) y se guarda ahí. Las listas muestran sus primeros videos, en el orden de la lista (como mucho 15), y se actualizan con **↻ Actualizar**. Los videos sueltos también se pueden quitar con ✕.
 - **Pestaña Shorts:** los shorts de todos tus canales en una sola lista, los más nuevos primero (hasta 5 por canal). La pestaña muestra cuántos son nuevos, y los favoritos también avisan por notificación. Se abren en una ventana vertical. Salen del mismo RSS que los videos, que trae los últimos 15 de cada canal entre ambos.
 - **Buscador** (`Ctrl+F`): filtra por canal o por título, sin importar tildes. `Esc` lo limpia.
 - **Duración y EN VIVO:** se ven sobre la miniatura. Se leen de YouTube en segundo plano y se guardan para no repetirlas.

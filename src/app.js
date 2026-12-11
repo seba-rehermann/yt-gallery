@@ -50,6 +50,11 @@ const btnAddClose     = document.getElementById("btn-add-close");
 const quickInput      = document.getElementById("quick-add-input");
 const quickStatus     = document.getElementById("quick-add-status");
 const btnQuickAdd     = document.getElementById("btn-quick-add");
+const tabFavorites    = document.getElementById("tab-favorites");
+const favBar          = document.getElementById("fav-bar");
+const favInput        = document.getElementById("fav-input");
+const btnFavAdd       = document.getElementById("btn-fav-add");
+const favStatus       = document.getElementById("fav-status");
 
 const HANDLE_BATCH = 5;
 const HANDLE_BATCH_PAUSE_MS = 400;
@@ -65,12 +70,15 @@ let autoTimer = 0;
 const metaCache = {};          // id -> { duration, live, upcoming }
 const metaTried = new Set();
 let metaLoading = false;
+let metaPending = false;       // pidieron metadatos mientras había una carga en curso
 let liveMode = false;          // vista "Directos"
 let shortsMode = false;        // pestaña "Shorts"
 const extraLive = new Map();   // directos hallados en la página /live de cada canal
 const liveScan = { running: false, done: 0, total: 0, last: 0 };
 const LIVE_SCAN_COOLDOWN_MS = 5 * 60 * 1000;
 let handlesBusy = false;
+let favoritesMode = false;     // pestaña "Favoritos"
+let favPlaylists = [];         // listas de Favoritos con sus videos recientes (último fetch)
 
 // ── Inicialización ────────────────────────────────────────────
 async function init() {
@@ -80,7 +88,7 @@ async function init() {
   invoke("save_config", { config }).catch(() => {});
   inputLimit.value = config.videos_per_channel;
 
-  if (config.channels.length === 0) {
+  if (config.channels.length === 0 && config.favorites.length === 0) {
     renderEmpty();
   } else {
     // Primero lo guardado la última vez (abre al instante); después se actualiza.
@@ -204,8 +212,16 @@ function filteredChannels() {
 function renderGallery() {
   const scrollY = window.scrollY;
   updateShortsTab();
+  if (favoritesMode) {
+    main.innerHTML = renderFavoritesView();
+    applyMeta();
+    window.scrollTo(0, scrollY);
+    return;
+  }
   if (!currentData || currentData.length === 0) {
-    main.innerHTML = `<div class="empty-state"><h2>No se pudo obtener ningún canal.</h2><p>Revisá tu conexión y volvé a actualizar.</p></div>`;
+    main.innerHTML = config.channels.length === 0
+      ? `<div class="empty-state"><h2>Sin canales</h2><p>Agregá canales con ＋ Canal, o guardá videos y listas en ★ Favoritos.</p></div>`
+      : `<div class="empty-state"><h2>No se pudo obtener ningún canal.</h2><p>Revisá tu conexión y volvé a actualizar.</p></div>`;
     return;
   }
   if (shortsMode) {
@@ -376,14 +392,174 @@ function updateShortsTab() {
   shortsCountEl.classList.toggle("hidden", n === 0);
 }
 
+// ── Favoritos: videos y listas de reproducción pegados a mano ─
+// Los videos sueltos se muestran con su título guardado; las listas traen sus videos recientes.
+function favoriteSections() {
+  const singles = [];
+  const playlists = [];
+  for (const f of config.favorites || []) {
+    if (f.kind === "video") {
+      singles.push({
+        id: f.id,
+        title: f.name || f.id,
+        thumbnail: `https://i.ytimg.com/vi/${f.id}/hqdefault.jpg`,
+        published: "",
+        published_ts: 0,
+      });
+    } else {
+      const data = favPlaylists.find(p => p.id === f.id);
+      playlists.push({ id: f.id, name: data?.name || f.name, videos: data ? data.videos : null });
+    }
+  }
+  return { singles, playlists };
+}
+
+function favoriteVideoIds() {
+  const { singles, playlists } = favoriteSections();
+  return [
+    ...singles.map(v => v.id),
+    ...playlists.flatMap(p => (p.videos || []).map(v => v.id)),
+  ];
+}
+
+function renderFavoritesView() {
+  const { singles, playlists } = favoriteSections();
+  if (singles.length === 0 && playlists.length === 0) {
+    return `<div class="empty-state"><h2>Sin favoritos</h2>
+      <p>Pegá arriba la URL de un video o de una lista de reproducción para guardarla acá.</p></div>`;
+  }
+  let html = "";
+  if (singles.length > 0) {
+    const cards = singles.map(v => `
+      <div class="fav-item">
+        ${renderVideoCard(v)}
+        <button type="button" class="btn-remove fav-remove" data-remove-fav="${esc(v.id)}"
+                title="Quitar de favoritos">✕</button>
+      </div>`).join("");
+    html += `<section class="channel-section">
+      <div class="channel-header">
+        <div class="channel-info"><div class="channel-name">★ Videos</div></div>
+        <span class="channel-count">${singles.length} ${singles.length === 1 ? "video" : "videos"}</span>
+      </div>
+      <div class="videos-grid">${cards}</div>
+    </section>`;
+  }
+  for (const pl of playlists) {
+    const videos = pl.videos ?? [];
+    const nuevos = videos.filter(isNew).length;
+    const newBadge = nuevos > 0
+      ? `<span class="new-badge">${nuevos} ${nuevos === 1 ? "nuevo" : "nuevos"}</span>`
+      : "";
+    const body = pl.videos === null
+      ? `<p class="error-note">Todavía no se pudo cargar esta lista. Tocá ↻ Actualizar.</p>`
+      : (videos.length
+          ? videos.map(v => renderVideoCard(v, pl.name)).join("")
+          : `<p class="error-note">La lista no tiene videos disponibles.</p>`);
+    html += `<section class="channel-section" data-playlist-id="${esc(pl.id)}">
+      <div class="channel-header">
+        <button type="button" class="btn-star btn-star-header active" data-remove-fav="${esc(pl.id)}"
+                title="Quitar de favoritos">⭐</button>
+        <div class="channel-avatar channel-initial" aria-hidden="true">${esc(channelInitial(pl.name))}</div>
+        <div class="channel-info">
+          <div class="channel-name">${esc(pl.name)}</div>
+          <button type="button" class="channel-link" data-open-playlist="${esc(pl.id)}">Ver lista</button>
+        </div>
+        ${newBadge}
+        <span class="channel-count">${videos.length} ${videos.length === 1 ? "video" : "videos"}</span>
+      </div>
+      <div class="videos-grid">${body}</div>
+    </section>`;
+  }
+  return html;
+}
+
+// Pide los videos recientes de las listas guardadas. Si una falla, queda la última copia.
+async function refreshFavoritePlaylists() {
+  const lists = (config.favorites || []).filter(f => f.kind === "playlist");
+  if (lists.length === 0) {
+    favPlaylists = [];
+    return;
+  }
+  try {
+    const fresh = await invoke("fetch_favorites", {
+      favorites: lists,
+      limit: config.videos_per_channel,
+    });
+    const byId = new Map(fresh.map(p => [p.id, p]));
+    // La lista de favoritos pudo cambiar mientras se esperaba: se usa la actual.
+    favPlaylists = config.favorites
+      .filter(f => f.kind === "playlist")
+      .map(f => byId.get(f.id) ?? favPlaylists.find(p => p.id === f.id))
+      .filter(Boolean);
+  } catch (_) {
+    /* sin conexión: se queda lo último que se cargó */
+  }
+}
+
+async function addFavorite() {
+  const input = favInput.value.trim();
+  if (!input || btnFavAdd.disabled) return;
+  btnFavAdd.disabled = true;
+  favStatus.className = "csv-status";
+  favStatus.textContent = "Buscando…";
+  try {
+    const item = await invoke("resolve_favorite", { input });
+    if (config.favorites.some(f => f.kind === item.kind && f.id === item.id)) {
+      favStatus.textContent = `"${item.name}" ya está en favoritos.`;
+      return;
+    }
+    config.favorites = [...config.favorites, item];
+    await invoke("save_config", { config });
+    favInput.value = "";
+    favStatus.textContent = `✓ "${item.name}" agregado.`;
+    favStatus.className = "csv-status ok";
+    await refreshFavoritePlaylists();
+    renderGallery();
+    loadMeta();
+  } catch (err) {
+    favStatus.textContent = `Error: ${err}`;
+    favStatus.className = "csv-status err";
+  } finally {
+    btnFavAdd.disabled = false;
+  }
+}
+
+async function removeFavorite(id) {
+  config.favorites = config.favorites.filter(f => f.id !== id);
+  favPlaylists = favPlaylists.filter(p => p.id !== id);
+  renderGallery();
+  try {
+    await invoke("save_config", { config });
+  } catch (err) {
+    showMessage(`No se pudo guardar: ${err}`, true);
+  }
+}
+
+async function openPlaylist(id) {
+  try {
+    await window.__TAURI__.opener.openUrl(`https://www.youtube.com/playlist?list=${id}`);
+  } catch (err) {
+    showMessage(String(err), true);
+  }
+}
+
 function showTab(which) {
   shortsMode = which === "shorts";
   liveMode = which === "live";
+  favoritesMode = which === "favorites";
   tabVideos.classList.toggle("active", which === "videos");
   tabShorts.classList.toggle("active", shortsMode);
+  tabFavorites.classList.toggle("active", favoritesMode);
+  favBar.classList.toggle("hidden", !favoritesMode);
   btnLive.classList.toggle("active", liveMode);
   if (liveMode) scanLive();
-  if (currentData.length > 0) renderGallery();
+  if (config.channels.length === 0 && config.favorites.length === 0) {
+    renderEmpty();
+  } else if (!favoritesMode && currentData.length === 0 && refreshing) {
+    main.innerHTML = `<div class="empty-state"><h2>Cargando…</h2></div>`;
+  } else {
+    renderGallery();
+  }
   window.scrollTo(0, 0);
 }
 
@@ -420,14 +596,15 @@ function applyMeta() {
 }
 
 async function loadMeta() {
-  if (metaLoading) return;
+  if (metaLoading) { metaPending = true; return; }
   metaLoading = true;
   try {
     // Lo que estaba en vivo o programado puede haber cambiado: se vuelve a mirar.
     for (const [id, m] of Object.entries(metaCache)) {
       if ((m.live || m.upcoming) && !extraLive.has(id)) { delete metaCache[id]; metaTried.delete(id); }
     }
-    const ids = [...videoIdsOf(currentData)].filter(id => !metaTried.has(id));
+    const ids = [...new Set([...videoIdsOf(currentData), ...favoriteVideoIds()])]
+      .filter(id => !metaTried.has(id));
     for (let i = 0; i < ids.length; i += 24) {
       const chunk = ids.slice(i, i + 24);
       const res = await invoke("fetch_video_meta", { ids: chunk });
@@ -441,6 +618,10 @@ async function loadMeta() {
   } finally {
     metaLoading = false;
     if (liveMode) renderGallery();
+    if (metaPending) {
+      metaPending = false;
+      loadMeta();
+    }
   }
 }
 
@@ -922,20 +1103,35 @@ async function saveSettings() {
 // ── Actualizar galería ────────────────────────────────────────
 async function refresh({ quiet = false } = {}) {
   if (refreshing) return;
-  if (config.channels.length === 0) { renderEmpty(); return; }
+  if (config.channels.length === 0 && config.favorites.length === 0) {
+    if (favoritesMode) renderGallery();
+    else renderEmpty();
+    return;
+  }
   refreshing = true;
-  if (!quiet) setLoading(true, `Obteniendo ${config.channels.length} canales…`);
+  if (!quiet) {
+    setLoading(true, config.channels.length > 0
+      ? `Obteniendo ${config.channels.length} canales…`
+      : "Obteniendo favoritos…");
+  }
   try {
     const previous = knownIds;
     const hadShorts = currentData.some(ch => (ch.shorts || []).length > 0);
-    const channels = await invoke("fetch_all_channels", { config });
+    const favorites = refreshFavoritePlaylists().then(() => {
+      if (favoritesMode) renderGallery();
+      loadMeta();
+    });
+    const channels = config.channels.length > 0
+      ? await invoke("fetch_all_channels", { config })
+      : [];
     currentData = channels;
     knownIds = idsOf(channels);
     renderGallery();
     notifyNewVideos(previous, channels, hadShorts);
     loadMeta();
+    await favorites;
   } catch (err) {
-    if (currentData.length === 0) {
+    if (currentData.length === 0 && !favoritesMode) {
       main.innerHTML = `<div class="empty-state"><h2>Error al obtener los canales</h2><p>${esc(String(err))}</p></div>`;
     } else if (!quiet) {
       showMessage(`No se pudo actualizar: ${err}`, true);
@@ -1048,6 +1244,16 @@ main.addEventListener("click", (event) => {
     toggleFavoriteFromGallery(star);
     return;
   }
+  const unfav = event.target.closest("[data-remove-fav]");
+  if (unfav && main.contains(unfav)) {
+    removeFavorite(unfav.dataset.removeFav);
+    return;
+  }
+  const playlist = event.target.closest("[data-open-playlist]");
+  if (playlist && main.contains(playlist)) {
+    openPlaylist(playlist.dataset.openPlaylist);
+    return;
+  }
   const card = event.target.closest("[data-video-id]");
   if (card && main.contains(card)) {
     playVideo(card.dataset.videoId, card.dataset.short === "1");
@@ -1063,6 +1269,9 @@ btnRefresh.addEventListener("click", () => { refresh(); if (liveMode) scanLive(t
 btnLive.addEventListener("click", () => showTab(liveMode ? "videos" : "live"));
 tabVideos.addEventListener("click", () => showTab("videos"));
 tabShorts.addEventListener("click", () => showTab("shorts"));
+tabFavorites.addEventListener("click", () => showTab("favorites"));
+btnFavAdd.addEventListener("click", addFavorite);
+favInput.addEventListener("keydown", e => { if (e.key === "Enter") addFavorite(); });
 btnAdd.addEventListener("click", openQuickAdd);
 btnAddClose.addEventListener("click", closeQuickAdd);
 btnQuickAdd.addEventListener("click", quickAddChannel);
