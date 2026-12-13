@@ -121,6 +121,6 @@ cargo tauri build --no-bundle   # ejecutable en src-tauri/target/release/yt-gall
 
 ## Licencia
 
-El código de YT Gallery se distribuye bajo la [licencia MIT](LICENSE).
+El código de YT Gallery se distribuye bajo la [licencia MIT](LICENSE): podés usarlo, copiarlo, modificarlo y redistribuirlo, siempre que conserves el aviso de copyright. Va sin garantía.
 
 El instalador de Windows incluye [mpv](https://mpv.io/), que se distribuye bajo la licencia GPL. Su código fuente y su licencia están en la página de [mpv](https://github.com/mpv-player/mpv).
