@@ -1,6 +1,6 @@
 # YT Gallery
 
-Una portada de escritorio para tus canales de YouTube: ves los últimos videos de cada canal, ordenados por canal, con tus favoritos primero. Un clic en un video lo reproduce **sin publicidad** y **sin descargarlo**, con `mpv` + `yt-dlp`.
+Una portada de escritorio para tus canales de YouTube: ves los últimos videos de cada canal, ordenados por canal, con tus favoritos primero. Un clic en un video lo reproduce **sin descargarlo**, con `mpv` + `yt-dlp`.
 
 - Sin cuenta de Google ni inicio de sesión.
 - Sin Shorts.
@@ -12,7 +12,7 @@ Hace falta Linux de 64 bits basado en **Debian o Ubuntu** (Ubuntu 22.04+, Debian
 
 ### Opción 1: paquete .deb (la más rápida)
 
-Si te pasaron el archivo `yt-gallery_amd64.deb`:
+Descargá `yt-gallery_amd64.deb` desde la [página de releases](https://github.com/seba-rehermann/yt-gallery/releases/latest) y después:
 
 ```bash
 sudo apt install ./yt-gallery_amd64.deb
@@ -22,9 +22,9 @@ Se instala en segundos, junto con `mpv` y lo que haga falta. No compila nada.
 
 ### Windows 10 / 11
 
-Ejecutá el instalador `YT Gallery_..._x64-setup.exe`. No pide permisos de administrador, y trae `mpv` adentro. La primera vez que abrís la app descarga sola `yt-dlp`. Todavía no hay notificaciones de escritorio en Windows.
+Descargá el instalador `YT Gallery_..._x64-setup.exe` desde la [página de releases](https://github.com/seba-rehermann/yt-gallery/releases/latest) y ejecutalo. No pide permisos de administrador, y trae `mpv` adentro. La primera vez que abrís la app descarga sola `yt-dlp`. Todavía no hay notificaciones de escritorio en Windows.
 
-El `.exe` (y también el `.deb`) los compila GitHub: ver "Para desarrolladores".
+El `.exe` y el `.deb` los compila GitHub Actions a partir de este código: ver "Para desarrolladores".
 
 ### Opción 2: instalador que compila la app
 

@@ -29,8 +29,8 @@
     "active": true,
     "targets": ["deb"],
     "category": "Video",
-    "shortDescription": "Tus canales de YouTube, sin publicidad",
-    "longDescription": "Galería de escritorio con los últimos videos de tus canales de YouTube, ordenados por canal y con favoritos primero. Reproduce con mpv y yt-dlp: sin publicidad, sin cuenta y sin descargar los videos.",
+    "shortDescription": "Tus canales de YouTube",
+    "longDescription": "Galería de escritorio con los últimos videos de tus canales de YouTube, ordenados por canal y con favoritos primero. Reproduce con mpv y yt-dlp: sin cuenta y sin descargar los videos.",
     "publisher": "YT Gallery",
     "linux": {
       "deb": {

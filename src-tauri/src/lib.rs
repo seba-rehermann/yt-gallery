@@ -189,7 +189,7 @@ fn play_video(video_id: String) -> Result<(), String> {
 }
 
 /// En Android e iOS no hay mpv ni yt-dlp: el video se abre en la app de YouTube (o en el navegador).
-/// Eso significa que ahí se ve con publicidad.
+/// Ahí la reproducción la hace la propia app de YouTube.
 fn open_in_youtube_app(app: &tauri::AppHandle, video_id: &str) -> Result<(), String> {
     if !is_valid_video_id(video_id) {
         return Err("ID de video inválido.".into());
