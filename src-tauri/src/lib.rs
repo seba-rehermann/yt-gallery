@@ -758,24 +758,24 @@ mod tests {
     #[test]
     fn import_handles_parses_example_and_reports_bad_lines() {
         let text = "\u{feff}handle,nombre,favorito
-noticieropijoprogre,Noticiero Pijoprogre,1
+ejemplocanal,Canal de ejemplo,1
 
 otro,Nombre, con coma,0
-@conarroba,Canal Arroba,1
-quoted,\"Noticiero, Pijo\",1
+@otrocanal,Otro canal,1
+quoted,\"Canal, Ejemplo\",1
 malo,Sin favorito,2
 ,Nombre,1
 ";
         let parsed = parse_handles_content(text).unwrap();
         assert_eq!(parsed.rows.len(), 4);
-        assert_eq!(parsed.rows[0].handle, "noticieropijoprogre");
-        assert_eq!(parsed.rows[0].name, "Noticiero Pijoprogre");
+        assert_eq!(parsed.rows[0].handle, "ejemplocanal");
+        assert_eq!(parsed.rows[0].name, "Canal de ejemplo");
         assert!(parsed.rows[0].favorite);
         assert_eq!(parsed.rows[1].name, "Nombre, con coma");
         assert!(!parsed.rows[1].favorite);
-        assert_eq!(parsed.rows[2].handle, "conarroba");
+        assert_eq!(parsed.rows[2].handle, "otrocanal");
         assert!(parsed.rows[2].favorite);
-        assert_eq!(parsed.rows[3].name, "Noticiero, Pijo");
+        assert_eq!(parsed.rows[3].name, "Canal, Ejemplo");
         assert_eq!(parsed.issues.len(), 2);
         assert!(parsed.issues.iter().any(|issue| issue.line == 7));
         assert!(parsed.issues.iter().any(|issue| issue.line == 8));
@@ -899,7 +899,7 @@ levantalapala2023,¡LEVANTÁ LA PALA!,0
         assert_eq!(channels[0].name, "YouTube");
         assert!(!channels[0].favorite);
 
-        let handles = "handle,nombre,favorito\nnoticieropijoprogre,Noticiero Pijoprogre,1\n";
+        let handles = "handle,nombre,favorito\nejemplocanal,Canal de ejemplo,1\n";
         let channels = import_csv(handles.to_string()).await.unwrap();
         assert!(channels.is_empty());
     }

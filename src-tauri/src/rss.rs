@@ -899,8 +899,8 @@ mod tests {
     fn normalizes_import_handles() {
         assert_eq!(normalize_handle("  @Noticiero  ").unwrap(), "Noticiero");
         assert_eq!(
-            normalize_handle("noticieropijoprogre").unwrap(),
-            "noticieropijoprogre"
+            normalize_handle("ejemplocanal").unwrap(),
+            "ejemplocanal"
         );
         assert!(normalize_handle("").is_err());
         assert!(normalize_handle("@").is_err());

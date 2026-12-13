@@ -53,7 +53,7 @@ Opciones útiles:
 2. Tocá ⚙ y agregá canales:
    - **Agregar canal:** pegá `@NombreDelCanal`, la URL del canal o su ID (`UC...`).
      Tip: en YouTube, **Más → Compartir canal** te da la URL lista.
-   - **Importar handles:** un archivo con la cabecera `handle,nombre,favorito` y una línea por canal. Ejemplo: `noticieropijoprogre,Noticiero Pijoprogre,1`
+   - **Importar handles:** un archivo con la cabecera `handle,nombre,favorito` y una línea por canal. Ejemplo: `ejemplocanal,Canal de ejemplo,1`
    - **Importar CSV de Google Takeout** (`subscriptions.csv`): suma los canales que no tengas y pide confirmación antes.
 3. Tocá la ☆ junto al nombre de un canal para marcarlo como favorito. Los favoritos aparecen primero al actualizar.
 4. **↻ Actualizar** trae los videos nuevos. Un clic en una miniatura abre el video en `mpv`, en una ventana (no en pantalla completa) con su barra de tiempo. Para pantalla completa: tecla `f` o doble clic.
