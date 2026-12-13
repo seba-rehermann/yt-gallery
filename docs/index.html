@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YT Gallery: cómo funciona</title>
+  <meta name="description" content="YT Gallery: una portada de escritorio para los videos de tus canales de YouTube. Cómo funciona, cómo instalarla y qué datos guarda." />
+  <style>
+    :root { color-scheme: light dark; --fg: #1b1b1f; --muted: #5d5d66; --bg: #fafafa; --card: #ffffff; --line: #e2e2e8; --accent: #c4302b; }
+    @media (prefers-color-scheme: dark) {
+      :root { --fg: #ececf1; --muted: #a5a5b0; --bg: #17171c; --card: #202027; --line: #33333b; --accent: #ff5c57; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { font-size: 2.2rem; margin: 0 0 4px; }
+    h2 { font-size: 1.35rem; margin: 40px 0 12px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+    h3 { font-size: 1.05rem; margin: 22px 0 6px; }
+    p, li { color: var(--fg); }
+    .lead { font-size: 1.15rem; color: var(--muted); margin-top: 8px; }
+    a { color: var(--accent); }
+    code { font: 0.92em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+    pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+    pre code { border: 0; padding: 0; background: none; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 14px 0; }
+    .steps { counter-reset: paso; list-style: none; padding: 0; }
+    .steps li { counter-increment: paso; position: relative; padding: 10px 0 10px 44px; border-bottom: 1px solid var(--line); }
+    .steps li::before { content: counter(paso); position: absolute; left: 0; top: 10px; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; display: grid; place-items: center; }
+    .btn { display: inline-block; margin: 6px 8px 6px 0; padding: 10px 16px; border-radius: 8px; background: var(--accent); color: #fff !important; text-decoration: none; font-weight: 600; }
+    .btn.secondary { background: transparent; color: var(--accent) !important; border: 1px solid var(--accent); }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    .muted { color: var(--muted); font-size: 0.92rem; }
+    footer { margin-top: 48px; color: var(--muted); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+<main>
+
+  <h1>YT Gallery</h1>
+  <p class="lead">Una portada de escritorio para los videos de tus canales de YouTube. Ves lo último de cada canal, ordenado por canal y con tus favoritos primero, y reproduces cada video en una ventana propia.</p>
+
+  <p>
+    <a class="btn" href="https://github.com/seba-rehermann/yt-gallery/releases/latest">Descargar la última versión</a>
+    <a class="btn secondary" href="https://github.com/seba-rehermann/yt-gallery">Código en GitHub</a>
+  </p>
+
+  <h2>Qué problema resuelve</h2>
+  <p>YouTube decide qué ver y en qué orden. YT Gallery hace lo contrario: tú eliges los canales, y la app te muestra sus videos nuevos, sin recomendaciones, sin cuenta y sin seguimiento.</p>
+
+  <h2>Cómo funciona</h2>
+  <div class="card">
+    <ol class="steps">
+      <li><strong>Agregas tus canales.</strong> Pegas el nombre del canal (<code>@canal</code>), su URL o su ID. La app los guarda en tu computadora.</li>
+      <li><strong>Actualizas.</strong> La app pide a YouTube el feed público (RSS) de cada canal. Ese feed trae los últimos videos publicados; no necesita iniciar sesión ni tener una cuenta.</li>
+      <li><strong>Ves la portada.</strong> Los videos se agrupan por canal, con tus favoritos primero, y muestran miniatura, duración y si son nuevos.</li>
+      <li><strong>Reproduces.</strong> Al hacer clic en un video, se abre en <code>mpv</code>, un reproductor liviano. La app usa <code>yt-dlp</code> para obtener la transmisión del video y la reproduce directamente, sin guardarla en el disco.</li>
+    </ol>
+  </div>
+
+  <h2>Qué hace</h2>
+  <ul>
+    <li><strong>Portada por canal</strong>, con favoritos primero (☆ / ★).</li>
+    <li><strong>Marca de nuevos:</strong> los videos publicados desde la última vez que abriste la app.</li>
+    <li><strong>Buscador</strong> (<code>Ctrl+F</code>) por canal o título, sin distinguir tildes.</li>
+    <li><strong>Temas:</strong> etiquetas para agrupar tus canales y filtrar.</li>
+    <li><strong>Favoritos sueltos:</strong> guardas un video o una lista de reproducción por su URL.</li>
+    <li><strong>Directos:</strong> consulta qué canales están transmitiendo en vivo o tienen un estreno programado.</li>
+    <li><strong>Shorts:</strong> una pestaña aparte con los shorts de todos tus canales.</li>
+    <li><strong>Actualización automática:</strong> cada 15 minutos, 30, 1 hora o 3 horas, sin interrumpir lo que estés viendo.</li>
+    <li><strong>Notificaciones</strong> cuando un canal favorito sube un video (en Linux).</li>
+    <li><strong>Retoma donde quedaste:</strong> cada video recuerda dónde lo dejaste.</li>
+  </ul>
+
+  <h2>Descargar e instalar</h2>
+  <p>Todas las versiones están en la <a href="https://github.com/seba-rehermann/yt-gallery/releases/latest">página de releases</a>.</p>
+
+  <h3>Windows 10 / 11</h3>
+  <p>Ejecuta el instalador <code>YT Gallery_…_x64-setup.exe</code>. No pide permisos de administrador y ya incluye <code>mpv</code>. La primera vez que abras la app se descarga sola <code>yt-dlp</code>.</p>
+
+  <h3>Linux (Ubuntu 22.04+, Debian 12+, Linux Mint 21+)</h3>
+  <p>Con el paquete <code>.deb</code>:</p>
+  <pre><code>sudo apt install ./yt-gallery_amd64.deb</code></pre>
+  <p>Se instala junto con <code>mpv</code> y lo que haga falta. Si no quieres usar el paquete, también hay un instalador (<code>yt-gallery-instalador.sh</code>) que compila la app en tu equipo; tarda entre 10 y 20 minutos la primera vez.</p>
+
+  <h2>Primer uso</h2>
+  <ol class="steps">
+    <li>Abre YT Gallery desde el menú de aplicaciones o el ícono del escritorio.</li>
+    <li>Toca ⚙ y agrega canales. Puedes pegar <code>@NombreDelCanal</code>, la URL del canal o su ID (<code>UC…</code>). En YouTube: <em>Más → Compartir canal</em> te da la URL lista.</li>
+    <li>También puedes importar un archivo <code>.csv</code> con la cabecera <code>handle,nombre,favorito</code>, o tu <code>subscriptions.csv</code> de Google Takeout.</li>
+    <li>Toca <strong>↻ Actualizar</strong> para traer los videos.</li>
+  </ol>
+
+  <h2>Privacidad</h2>
+  <div class="card">
+    <ul>
+      <li><strong>Sin cuenta</strong> de Google ni inicio de sesión.</li>
+      <li><strong>Tus canales y favoritos</strong> se guardan solo en tu computadora. En Linux, en <code>~/.local/share/dev.local.yt-gallery/config.json</code>.</li>
+      <li><strong>Solo feeds públicos:</strong> la app consulta los feeds públicos de YouTube y <code>yt-dlp</code> para reproducir. No usa servidores propios.</li>
+      <li><strong>Sin Shorts en la portada principal:</strong> se filtran y aparecen en su propia pestaña.</li>
+    </ul>
+    <p class="muted">Al reproducir, la transmisión viene directamente de YouTube, igual que en su sitio web. Lo que YouTube sabe de tu visita depende de tu navegador y de la red que uses.</p>
+  </div>
+
+  <h2>Limitaciones</h2>
+  <ul>
+    <li>Solo para <strong>Linux</strong> (Debian/Ubuntu y derivados) y <strong>Windows 10/11</strong>. No hay versión para macOS.</li>
+    <li>El feed de YouTube trae los últimos ~15 videos por canal; la app muestra 5 por defecto.</li>
+    <li>Si un video deja de reproducirse, casi siempre es que YouTube cambió algo. Abre ⚙ y toca <strong>Actualizar yt-dlp</strong>.</li>
+    <li>Las notificaciones de escritorio todavía no funcionan en Windows.</li>
+  </ul>
+
+  <h2>Preguntas frecuentes</h2>
+  <h3>¿Descarga los videos?</h3>
+  <p>No. Los reproduce en <code>mpv</code> y no guarda el archivo de video en tu disco.</p>
+  <h3>¿Necesito cuenta de Google?</h3>
+  <p>No.</p>
+  <h3>¿Quién lo hizo?</h3>
+  <p>Es un proyecto personal. El código, los issues y las versiones están en <a href="https://github.com/seba-rehermann/yt-gallery">GitHub</a>.</p>
+
+  <h2>Para desarrolladores</h2>
+  <p>Tauri 2 + Rust; el frontend es HTML, CSS y JavaScript sin framework. Al subir cambios a <code>main</code>, GitHub Actions compila el instalador de Windows y el <code>.deb</code>. Detalles en el <a href="https://github.com/seba-rehermann/yt-gallery#para-desarrolladores">README</a>.</p>
+
+  <footer>
+    YT Gallery · <a href="https://github.com/seba-rehermann/yt-gallery">código en GitHub</a> · <a href="https://github.com/seba-rehermann/yt-gallery/releases/latest">última versión</a>
+  </footer>
+
+</main>
+</body>
+</html>
