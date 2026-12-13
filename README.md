@@ -118,3 +118,9 @@ cargo tauri build --no-bundle   # ejecutable en src-tauri/target/release/yt-gall
 - El feed RSS de YouTube trae como mucho los últimos ~15 videos por canal; la app muestra 5 por defecto.
 - Los Shorts se filtran por la URL `/shorts/` o `#shorts` en el título.
 - La app usa solo los feeds públicos de YouTube; no se conecta a ningún servidor propio.
+
+## Licencia
+
+El código de YT Gallery se distribuye bajo la [licencia MIT](LICENSE).
+
+El instalador de Windows incluye [mpv](https://mpv.io/), que se distribuye bajo la licencia GPL. Su código fuente y su licencia están en la página de [mpv](https://github.com/mpv-player/mpv).
