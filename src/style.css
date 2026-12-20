@@ -770,3 +770,28 @@ select.field-input option {
   padding: 0 24px;
 }
 .channel-list-item .channel-group { width: 130px; flex-shrink: 0; padding: 4px 8px; font-size: 0.8rem; }
+
+/* ── Buscar canales ──────────────────────────────────────────── */
+.find-panel { width: min(640px, 100%); max-height: 85vh; }
+.find-results { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; }
+.find-item { display: flex; align-items: center; gap: 12px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; }
+.find-thumb { width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0; object-fit: cover; }
+.find-info { flex: 1; min-width: 0; }
+.find-name, .find-meta, .find-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.find-name { font-size: 0.9rem; font-weight: 600; }
+.find-meta, .find-desc { font-size: 0.78rem; color: var(--text-muted); }
+.find-item .btn { flex-shrink: 0; }
+
+/* Barra superior en una sola línea, también en ventanas angostas */
+.header .btn, .header .tab, .header .logo { white-space: nowrap; }
+@media (max-width: 1400px) {
+  .header { padding: 0 12px; }
+  .header .logo { display: none; }
+  .header-center { padding: 0 8px; }
+  .header-right { gap: 4px; }
+  .header-right .btn { padding-left: 9px; padding-right: 9px; }
+}
+@media (max-width: 1150px) {
+  .header .lbl { display: none; }
+  .header .tab { padding-left: 7px; padding-right: 7px; }
+}

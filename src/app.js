@@ -1402,6 +1402,92 @@ quickInput.addEventListener("keydown", e => {
 });
 addOverlay.addEventListener("click", e => { if (e.target === addOverlay) closeQuickAdd(); });
 
+// ── Buscar canales en YouTube ────────────────────────────────
+const findOverlay = document.getElementById("find-overlay");
+const findInput   = document.getElementById("find-input");
+const findStatus  = document.getElementById("find-status");
+const findResults = document.getElementById("find-results");
+const btnFind     = document.getElementById("btn-find");
+let findHits = [];
+let findAdded = false;
+
+function openFind() {
+  findOverlay.classList.remove("hidden");
+  findInput.focus();
+  findInput.select();
+}
+
+// Los videos de los canales nuevos se traen al cerrar, una sola vez.
+function closeFind() {
+  findOverlay.classList.add("hidden");
+  if (findAdded) {
+    findAdded = false;
+    refresh();
+  }
+}
+
+function renderFind() {
+  const followers = new Intl.NumberFormat("es", { notation: "compact" });
+  findResults.innerHTML = findHits.map((hit, i) => {
+    const have = config.channels.some(c => c.id === hit.id);
+    const meta = [hit.handle, hit.followers != null ? `${followers.format(hit.followers)} suscriptores` : ""]
+      .filter(Boolean).join(" · ");
+    return `
+      <div class="find-item">
+        <img class="find-thumb" src="${esc(hit.thumbnail)}" alt="" />
+        <div class="find-info">
+          <div class="find-name">${esc(hit.name)}</div>
+          <div class="find-meta">${esc(meta)}</div>
+          <div class="find-desc" title="${esc(hit.description)}">${esc(hit.description)}</div>
+        </div>
+        <button type="button" class="btn ${have ? "btn-ghost" : "btn-primary"}" data-add-hit="${i}" ${have ? "disabled" : ""}>
+          ${have ? "✓ Agregado" : "＋ Agregar"}
+        </button>
+      </div>`;
+  }).join("");
+}
+
+async function findChannels() {
+  const query = findInput.value.trim();
+  if (!query || btnFind.disabled) return;
+  btnFind.disabled = true;
+  findResults.innerHTML = "";
+  findStatus.className = "csv-status";
+  findStatus.textContent = "Buscando…";
+  try {
+    findHits = await invoke("search_channels", { query });
+    findStatus.textContent = findHits.length ? "" : "No encontré canales con ese texto.";
+    renderFind();
+  } catch (err) {
+    findStatus.textContent = `Error: ${err}`;
+    findStatus.className = "csv-status err";
+  } finally {
+    btnFind.disabled = false;
+  }
+}
+
+findResults.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-add-hit]");
+  if (!button) return;
+  const hit = findHits[Number(button.dataset.addHit)];
+  if (!hit || config.channels.some(c => c.id === hit.id)) return;
+  config.channels.push({ id: hit.id, name: hit.name, favorite: false, group: "" });
+  findAdded = true;
+  renderFind();
+  try {
+    await invoke("save_config", { config });
+  } catch (err) {
+    findStatus.textContent = `Error al guardar: ${err}`;
+    findStatus.className = "csv-status err";
+  }
+});
+document.getElementById("btn-search-channels").addEventListener("click", openFind);
+document.getElementById("btn-find-close").addEventListener("click", closeFind);
+btnFind.addEventListener("click", findChannels);
+findInput.addEventListener("keydown", e => { if (e.key === "Enter") findChannels(); });
+findOverlay.addEventListener("keydown", e => { if (e.key === "Escape") closeFind(); });
+findOverlay.addEventListener("click", e => { if (e.target === findOverlay) closeFind(); });
+
 let searchTimer = 0;
 searchInput.addEventListener("input", () => {
   clearTimeout(searchTimer);
@@ -1423,6 +1509,13 @@ document.addEventListener("keydown", e => {
   }
 });
 btnSettings.addEventListener("click", openSettings);
+document.getElementById("btn-youtube").addEventListener("click", async () => {
+  try {
+    await window.__TAURI__.opener.openUrl("https://www.youtube.com/");
+  } catch (err) {
+    showMessage(String(err), true);
+  }
+});
 document.getElementById("btn-quit").addEventListener("click", () => {
   window.__TAURI__.window.getCurrentWindow().close();
 });

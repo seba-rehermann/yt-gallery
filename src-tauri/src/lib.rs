@@ -1,5 +1,6 @@
 mod meta;
 mod rss;
+mod search;
 mod ytdlp;
 
 use std::collections::HashMap;
@@ -585,6 +586,12 @@ async fn resolve_channel(input: String) -> Result<ChannelConfig, String> {
     })
 }
 
+/// Busca canales por nombre o tema.
+#[tauri::command]
+async fn search_channels(query: String) -> Result<Vec<search::ChannelHit>, String> {
+    search::channels(query).await
+}
+
 /// Convierte lo pegado en Favoritos (video o lista) y consulta su nombre en YouTube.
 #[tauri::command]
 async fn resolve_favorite(input: String) -> Result<FavoriteItem, String> {
@@ -735,6 +742,7 @@ pub fn run() {
             resolve_handle,
             merge_imported_channels,
             resolve_channel,
+            search_channels,
             resolve_favorite,
             fetch_favorites,
             fetch_all_channels,

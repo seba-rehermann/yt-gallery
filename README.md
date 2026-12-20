@@ -60,6 +60,7 @@ Opciones útiles:
 
 ### Otras funciones
 
+- **🔍 Buscar canales:** escribí un nombre o un tema y agregá canales desde los resultados, sin cuenta de Google. El botón **YOUTUBE** abre youtube.com en tu navegador.
 - **Abre al instante:** muestra lo último que bajó mientras actualiza en segundo plano. Si un canal falla, conserva su copia anterior.
 - **Nuevos:** los videos publicados desde la última vez que abriste la app llevan la etiqueta NUEVO, y cada canal muestra cuántos tiene.
 - **Pestaña ★ Favoritos:** pegá la URL de un video suelto o de una lista de reproducción (`…?list=…`) y se guarda ahí. Las listas muestran sus primeros videos, en el orden de la lista (como mucho 15), y se actualizan con **↻ Actualizar**. También podés guardar cualquier video con la ☆ de su tarjeta; tocando ★ se quita.

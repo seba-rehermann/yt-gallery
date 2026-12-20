@@ -22,13 +22,15 @@
              placeholder="Buscar canal o video…  (Ctrl+F)" />
     </div>
     <div class="header-right">
-      <button id="btn-live" class="btn btn-ghost" title="Ver los directos de tus canales">🔴 Directos <span id="live-count" class="live-count hidden">0</span></button>
+      <button id="btn-youtube" class="btn btn-ghost" title="Abrir YouTube en tu navegador">YOUTUBE</button>
+      <button id="btn-live" class="btn btn-ghost" title="Ver los directos de tus canales">🔴<span class="lbl"> Directos</span> <span id="live-count" class="live-count hidden">0</span></button>
+      <button id="btn-search-channels" class="btn btn-ghost" title="Buscar canales en YouTube">🔍<span class="lbl"> Buscar canales</span></button>
       <button id="btn-add" class="btn btn-ghost" title="Agregar un canal">＋ Canal</button>
       <button id="btn-refresh" class="btn btn-primary" title="Actualizar todos los canales">
-        <span class="btn-icon">↻</span> Actualizar
+        <span class="btn-icon">↻</span><span class="lbl"> Actualizar</span>
       </button>
       <button id="btn-settings" class="btn btn-ghost" title="Configuración">⚙</button>
-      <button id="btn-quit" class="btn btn-ghost" title="Cerrar YT Gallery">✕ Salir</button>
+      <button id="btn-quit" class="btn btn-ghost" title="Cerrar YT Gallery">✕<span class="lbl"> Salir</span></button>
     </div>
   </header>
 
@@ -68,6 +70,23 @@
       <div class="modal-actions">
         <button id="btn-quick-add" class="btn btn-primary">Agregar</button>
       </div>
+    </div>
+  </div>
+
+  <!-- BUSCAR CANALES -->
+  <div id="find-overlay" class="overlay overlay-center hidden">
+    <div class="modal-panel find-panel">
+      <div class="settings-header">
+        <h2>Buscar canales</h2>
+        <button type="button" id="btn-find-close" class="btn btn-ghost">✕</button>
+      </div>
+      <div class="add-channel-row">
+        <input id="find-input" class="field-input" type="text" autocomplete="off"
+               placeholder="Nombre o tema: cocina, historia, guitarra…" />
+        <button type="button" id="btn-find" class="btn btn-primary">Buscar</button>
+      </div>
+      <div id="find-status" class="csv-status"></div>
+      <div id="find-results" class="find-results"></div>
     </div>
   </div>
 
